@@ -6,15 +6,9 @@
 
 ## Start Here
 
-- Read PROJECT_INDEX.md for project state, paths, and next actions.
 - Read AGENTS.md for shared project-agent working rules.
+- For ordinary work, read PROJECT_INDEX.md for project state, paths, and next actions.
 - Keep the local Git repository as the source of truth.
-
-## Current Status
-
-Status: kickoff
-
-Next action: <first concrete step>
 
 ## Reproducible Entry Points
 

@@ -15,6 +15,10 @@ INSTALLER = ROOT / "bin" / "install.js"
 NODE_CLI = ROOT / "bin" / "md-project-kickoff.js"
 
 
+def scaffold_layout(root: Path) -> set:
+    return {p.relative_to(root) for p in root.rglob("*") if ".git" not in p.relative_to(root).parts}
+
+
 def run_initializer(target: Path, *args: str) -> None:
     subprocess.run(
         [sys.executable, str(SCRIPT), "--target", str(target), *args],
@@ -45,7 +49,8 @@ class SkillMetadataTests(unittest.TestCase):
 
     def test_root_readme_has_portable_public_installation(self) -> None:
         text = (ROOT / "README.md").read_text(encoding="utf-8-sig")
-        self.assertIn("v1.0.2", text)
+        version = json.loads((ROOT / "package.json").read_text(encoding="utf-8"))["version"]
+        self.assertIn(f"v{version}", text)
         self.assertIn("irm https://raw.githubusercontent.com/Ychris12138/md-project-kickoff/main/install.ps1 | iex", text)
         self.assertIn("curl -fsSL https://raw.githubusercontent.com/Ychris12138/md-project-kickoff/main/install.sh | bash", text)
         self.assertIn("npx -y github:Ychris12138/md-project-kickoff --target <project_root>", text)
@@ -112,8 +117,8 @@ class SkillMetadataTests(unittest.TestCase):
         agents = (
             ROOT / "assets/md-project-kickoff-template/AGENTS.template.md"
         ).read_text(encoding="utf-8-sig")
-        index = (
-            ROOT / "assets/md-project-kickoff-template/PROJECT_INDEX.template.md"
+        remote = (
+            ROOT / "assets/md-project-kickoff-template/docs/codex/git_remote_workflow.md"
         ).read_text(encoding="utf-8-sig")
         protocol = (
             ROOT
@@ -122,8 +127,8 @@ class SkillMetadataTests(unittest.TestCase):
 
         self.assertIn("AI coding or research agent", agents)
         self.assertNotIn("how Codex should work", agents)
-        self.assertIn("Remote test-agent directory", index)
-        self.assertIn("Synchronization policy", index)
+        self.assertIn("Remote test-agent directory", remote)
+        self.assertIn("Synchronization policy", remote)
         for required in (
             "system/run",
             "start time",
@@ -138,10 +143,137 @@ class SkillMetadataTests(unittest.TestCase):
 
 
 class InitializerTests(unittest.TestCase):
-    def test_minimal_profile_initializes_git_and_stays_minimal(self) -> None:
+    def test_default_creates_only_local_git_and_three_files(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            target = Path(temp) / "研究 项目"
+            run_initializer(target)
+            self.assertEqual(
+                {p.name for p in target.iterdir()},
+                {".git", ".gitignore", "AGENTS.md", "PROJECT_INDEX.md"},
+            )
+            self.assertTrue((target / ".git").is_dir())
+            before = {p.name: p.read_bytes() for p in target.iterdir() if p.is_file()}
+            run_initializer(target, "--profile", "lite")
+            self.assertEqual(before, {p.name: p.read_bytes() for p in target.iterdir() if p.is_file()})
+            self.assertFalse((target / ".project-kickoff-backup").exists())
+            for args in (["remote"], ["ls-files"], ["log", "-1", "--all", "--oneline"]):
+                result = subprocess.run(["git", "-C", str(target), *args], check=True, capture_output=True)
+                self.assertEqual(result.stdout, b"")
+
+    def test_question_is_only_in_new_index(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            target = Path(temp) / "project"
+            question = "两批数据  Δt\n能直接比较吗？"
+            run_initializer(target, "--question", question, "--agent", "all")
+            index = target / "PROJECT_INDEX.md"
+            content = index.read_text(encoding="utf-8")
+            self.assertIn(question.replace("\n", " "), content)
+            self.assertNotIn("<question>", content)
+            for path in ("AGENTS.md", "CLAUDE.md", ".cursor/rules/project-kickoff.mdc"):
+                self.assertNotIn("Δt", (target / path).read_text(encoding="utf-8"))
+            run_initializer(target, "--question", "different")
+            self.assertEqual(index.read_text(encoding="utf-8"), content)
+
+    def test_profile_expansion_preserves_work_and_matches_fresh_layout(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
             target = Path(temp) / "project"
             run_initializer(target)
+            originals = {name: "private " + name for name in ("AGENTS.md", "PROJECT_INDEX.md", ".gitignore")}
+            for name, text in originals.items():
+                (target / name).write_text(text, encoding="utf-8")
+            for profile, count in (("minimal", 10), ("full", 17)):
+                fresh = Path(temp) / profile
+                run_initializer(fresh, "--profile", profile)
+                run_initializer(target, "--profile", profile)
+                self.assertEqual(scaffold_layout(target), scaffold_layout(fresh))
+                self.assertEqual(sum((target / p).is_file() for p in scaffold_layout(target)), count)
+                for name, text in originals.items():
+                    self.assertEqual((target / name).read_text(encoding="utf-8"), text)
+                self.assertFalse((target / ".project-kickoff-backup").exists())
+
+    def test_preview_is_read_only_including_force_and_optional_files(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            target = Path(temp) / "project"
+            args = ("--dry-run", "--force", "--profile", "full", "--with-literature-library", "--agent", "all")
+            run_initializer(target, *args)
+            self.assertFalse(target.exists())
+            target.mkdir()
+            index = target / "PROJECT_INDEX.md"
+            index.write_bytes(b"original")
+            run_initializer(target, *args)
+            self.assertEqual(list(target.iterdir()), [index])
+            self.assertEqual(index.read_bytes(), b"original")
+
+    def test_preflight_avoids_partial_scaffold_and_linked_writes(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            target = Path(temp) / "project"
+            target.mkdir()
+            other = Path(temp) / "other"
+            other.mkdir()
+            try:
+                (target / "docs").symlink_to(other, target_is_directory=True)
+            except OSError as exc:
+                self.skipTest(str(exc))
+            with self.assertRaises(subprocess.CalledProcessError):
+                run_initializer(target, "--profile", "full", "--force")
+            self.assertEqual(list(target.iterdir()), [target / "docs"])
+            self.assertEqual(list(other.iterdir()), [])
+
+    def test_existing_host_link_is_skipped_even_if_dangling_and_never_forced(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            target = Path(temp) / "project"
+            target.mkdir()
+            external = Path(temp) / "external"
+            try:
+                (target / "CLAUDE.md").symlink_to(external)
+            except OSError as exc:
+                self.skipTest(str(exc))
+            run_initializer(target, "--agent", "all")
+            self.assertFalse(external.exists())
+            external.write_bytes(b"private")
+            with self.assertRaises(subprocess.CalledProcessError):
+                run_initializer(target, "--agent", "all", "--force")
+            self.assertEqual(external.read_bytes(), b"private")
+            self.assertFalse((target / ".project-kickoff-backup").exists())
+
+    def test_invalid_question_leaves_no_project(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            target = Path(temp) / "project"
+            with self.assertRaises(subprocess.CalledProcessError):
+                run_initializer(target, "--question", "  \n  ")
+            self.assertFalse(target.exists())
+
+    def test_installed_skill_can_initialize_offline(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            home = Path(temp) / "test home"
+            target = Path(temp) / "project"
+            run_installer(home, "--only", "agents")
+            skill = home / ".agents/skills/md-project-kickoff"
+            subprocess.run(
+                [sys.executable, str(skill / "scripts" / SCRIPT.name), "--target", str(target)],
+                check=True, capture_output=True, cwd=home,
+            )
+            self.assertEqual(scaffold_layout(target), {Path(name) for name in
+                             (".gitignore", "PROJECT_INDEX.md", "AGENTS.md")})
+            self.assertTrue((skill / "assets/md-project-kickoff-template/prompts/independent_review_prompt.md").is_file())
+
+    def test_node_wrapper_passes_question_and_optional_profile(self) -> None:
+        if shutil.which("node") is None:
+            self.skipTest("Node.js is required for wrapper tests")
+        with tempfile.TemporaryDirectory() as temp:
+            target = Path(temp) / "project"
+            question = "A 和 B 能否比较？"
+            subprocess.run(
+                ["node", str(NODE_CLI), "--target", str(target), "--question", question,
+                 "--profile", "minimal"], check=True, capture_output=True,
+            )
+            self.assertIn(question, (target / "PROJECT_INDEX.md").read_text(encoding="utf-8"))
+            self.assertTrue((target / "docs/codex/analysis_contract_template.md").is_file())
+
+    def test_minimal_profile_initializes_git_and_stays_minimal(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            target = Path(temp) / "project"
+            run_initializer(target, "--profile", "minimal")
 
             self.assertTrue((target / ".git").is_dir())
             self.assertTrue((target / "README.md").is_file())
@@ -187,7 +319,9 @@ class InitializerTests(unittest.TestCase):
             cursor = (
                 target / ".cursor/rules/project-kickoff.mdc"
             ).read_text(encoding="utf-8-sig")
-            self.assertIn("@PROJECT_INDEX.md", claude)
+            # Instructions may be loaded automatically, analysis history must stay opt-in.
+            self.assertNotIn("@PROJECT_INDEX.md", claude)
+            self.assertIn("PROJECT_INDEX.md", claude)
             self.assertIn("@AGENTS.md", claude)
             self.assertIn("alwaysApply: true", cursor)
             self.assertIn("AGENTS.md", cursor)
@@ -204,7 +338,7 @@ class InitializerTests(unittest.TestCase):
         package = json.loads((ROOT / "package.json").read_text(encoding="utf-8-sig"))
 
         self.assertEqual(package["name"], "md-project-kickoff")
-        self.assertEqual(package["version"], "1.0.2")
+        self.assertEqual(package["version"], "2.0.0")
         self.assertEqual(package["bin"]["md-project-kickoff"], "bin/md-project-kickoff.js")
         self.assertTrue((ROOT / "bin/md-project-kickoff.js").is_file())
         self.assertTrue((ROOT / "bin/install.js").is_file())
@@ -260,7 +394,7 @@ class InitializerTests(unittest.TestCase):
     def test_manifest_template_is_small_and_parseable(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
             target = Path(temp) / "project"
-            run_initializer(target)
+            run_initializer(target, "--profile", "minimal")
             manifest = json.loads(
                 (target / "docs/codex/outputs_manifest.template.json").read_text(
                     encoding="utf-8-sig"

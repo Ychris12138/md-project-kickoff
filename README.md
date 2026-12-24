@@ -1,196 +1,94 @@
 # MD Project Kickoff
 
-Current release / 当前版本: **v1.0.2**
-
-[Release v1.0.2](https://github.com/Ychris12138/md-project-kickoff/releases/tag/v1.0.2)
+**[v2.0.0 · 正式发布 / Release notes](https://github.com/Ychris12138/md-project-kickoff/releases/tag/v2.0.0)**
 
 ## 适用场景 / Use cases
 
-这个 Agent Skill 适合需要逐步澄清、跨任务延续并保持可复现性的科研或代码分析项目。它以本地 Git 为事实来源，用轻量项目地图和共享工作规则保存上下文，并可按需扩展文献综述、远程运行和 Slurm `sbatch` 工作流。
+新项目先确定要回答的问题和第一项检查。接手已有项目时，沿用目前有效的材料和方法。正式结论、文献综述和远程计算按需展开。
 
-This Agent Skill is for research and code-analysis projects that evolve through gradual clarification, span multiple agent tasks, and need reproducible project state. It keeps local Git as the source of truth, stores context in a lightweight project map and shared working rules, and optionally expands into literature review, remote execution, and Slurm `sbatch` workflows.
+Start a research or code-analysis project with a question and a first check. Resume work from a short index. Add formal analysis, literature or remote workflows when needed.
 
-- 新科研或代码分析项目 / New research or code-analysis projects
-- 定义、方法或数据路径仍在逐步确定的项目 / Projects with evolving definitions, methods, or data paths
-- 需要跨多个 Agent 任务持续协作的项目 / Projects continued across multiple agent tasks
-- 需要文献依据或远程批处理的项目 / Projects that need literature grounding or remote batch execution
-
-[中文](#中文) | [English](#english)
+[中文](#中文) · [English](#english)
 
 ## 中文
 
-### 一键安装（推荐）
+### 一句话启动
 
-Windows PowerShell 5.1+：
-
-```powershell
-irm https://raw.githubusercontent.com/Ychris12138/md-project-kickoff/main/install.ps1 | iex
+```text
+请用 $md-project-kickoff 在 [目录] 启动项目。我想弄清 [问题]。先做设计，告诉我先查什么、什么结果会改变判断。
 ```
 
-macOS、Linux、WSL 或 Git Bash：
+[启动示例](assets/md-project-kickoff-template/examples/critical_first_thread_prompt.md) · [中文提示词](assets/md-project-kickoff-template/README.md) · [Skill 规则](SKILL.md)
+
+**默认只创建本地 Git 和三份文件。** `PROJECT_INDEX.md` 记问题、输入、判据、首个检查和当前进展。`AGENTS.md` 留长期规则。`.gitignore` 排除常见缓存和输出，提交前按实际数据格式核对。研究者不用先填表。只读解读和单纯讨论不建仓。
+
+### 从本地运行
+
+在这份源码目录运行。Python 3 和 Git 即可。第一条只预览，第二条才创建项目。将示例路径换成实际项目根目录。
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Ychris12138/md-project-kickoff/main/install.sh | bash
+python3 scripts/init_project_kickoff.py --target ../demo --dry-run
+python3 scripts/init_project_kickoff.py --target ../demo --question "两批数据的变化速率能直接比较吗？"
 ```
 
-安装器需要 Node.js 18+，会自动检测并安装到当前机器上存在的标准技能目录：
+脚本负责建文件并可预填问题。Agent 根据已有材料补充索引，提出下一步。脚本本身不运行模型。可用 `node bin/md-project-kickoff.js` 代替 `python3 scripts/init_project_kickoff.py`。
 
-| Agent | 默认目录 |
-|---|---|
-| Codex | `~/.codex/skills/md-project-kickoff/` |
-| Claude Code | `~/.claude/skills/md-project-kickoff/` |
-| Cursor | `~/.cursor/skills/md-project-kickoff/` |
-| Agent Skills 通用目录 | `~/.agents/skills/md-project-kickoff/` |
+| 需要什么 | 选项 | 新项目的文件 |
+|---|---|---|
+| 默认启动 | 不加参数或 `--profile lite` | 3 份 |
+| 保持 v1 的分析目录 | `--profile minimal` | 10 份，含定义、方法、契约和清单 |
+| 增加文献和远程工作流 | `--profile full` | 17 份，含 SSH 和 Slurm 协议 |
 
-安装完成后，在 Codex 中调用 `$md-project-kickoff`，在 Claude Code 或 Cursor 中调用 `/md-project-kickoff`。
+**从 v1 迁移**　以前省略 `--profile` 又依赖分析目录的脚本，请显式加 `--profile minimal`。原项目可以直接沿用。同一目录重复执行默认跳过已有文件，旧规则不会自动替换。补充文件前可先用 `--dry-run`。仅当确需重置模板时使用 `--force`，旧版会先备份到 `.project-kickoff-backup/`。
 
-### 安装器选项
+- `--agent claude|cursor|all` 添加宿主入口。Codex 和默认模式共用 `AGENTS.md`。
+- `--with-literature-library` 单独添加本地 PDF 库与知识索引。已有 `.gitignore` 时先核对忽略规则。分子动力学等专用格式可参考 [Git 忽略配置](assets/md-project-kickoff-template/gitignore-profiles/molecular-dynamics.gitignore)。
 
-默认只写入检测到的 Agent。需要显式创建所有支持目录时：
+### 什么时候需要更严格的验证
 
-```bash
-curl -fsSL https://raw.githubusercontent.com/Ychris12138/md-project-kickoff/main/install.sh | bash -s -- --all
-```
-
-其他选项：
-
-```bash
-node bin/install.js --only codex,claude,cursor --dry-run
-node bin/install.js --uninstall --only cursor
-```
-
-安装器可以重复运行，用于更新已安装版本；它只维护 `md-project-kickoff` 自己的技能目录。
-
-### 初始化项目
-
-安装后，最小初始化：
-
-```bash
-python <skill_dir>/scripts/init_project_kickoff.py --target <project_root>
-```
-
-同时建立 Claude Code 和 Cursor 的项目级入口：
-
-```bash
-python <skill_dir>/scripts/init_project_kickoff.py --target <project_root> --agent all
-```
-
-建立不加入 Git 的本地 PDF 文献库：
-
-```bash
-python <skill_dir>/scripts/init_project_kickoff.py --target <project_root> --with-literature-library
-```
-
-需要文献和远程运行结构时：
-
-```bash
-python <skill_dir>/scripts/init_project_kickoff.py --target <project_root> --profile full
-```
-
-### 备用方式
-
-直接从 GitHub 运行初始化器：
-
-```bash
-npx -y github:Ychris12138/md-project-kickoff --target <project_root>
-```
-
-开发或离线场景可以手动 clone 到对应 Agent 的技能目录。默认 `.gitignore` 与学科无关；分子动力学等领域规则位于 `assets/md-project-kickoff-template/gitignore-profiles/`。
-
-### 核心工作边界
-
-- 本地 checkout 是唯一的开发、测试、编辑、commit 和 push 路径。
-- SSH 服务器只负责接收代码、运行任务和保存大规模结果。
-- Slurm 大任务提交前必须先做 smoke test，并确认 `.out/.err` 都有有效运行信息。
-- `.out` 记录任务、system/run、参数、输出目录、开始/结束时间和退出状态。
-- `.err` 使用无缓冲、实时刷新的 `tqdm` 帧进度。
-- 试验结果放在 `outputs/test/`，审阅后的正式产物放在 `outputs/final/`。
+- 探索时，用一个对照决定是否值得继续。没有关键缺口就直接给出方案。
+- 正式分析前，在现有记录里写清[可比条件、判据和停止条件](assets/md-project-kickoff-template/docs/codex/analysis_contract_template.md)。[清单](assets/md-project-kickoff-template/docs/codex/output_manifest_schema.md)仍用 schema v1，单独说明运行状态和证据能支持的结论。
+- 关键结论可以[独立复算或反向检验](assets/md-project-kickoff-template/prompts/independent_review_prompt.md)。先隔离原答案，再检查是否共用错误输入。只有实际做过的复核才写作已完成。
+- 交接时只更新变化的内容。会复发的错误随方法记录。换模型后，可先用已有的正确、已知错误、证据不足三类小样本重新判断哪些步骤能交给它。
 
 ## English
 
-### One-command install (recommended)
+### Local use
 
-Windows PowerShell 5.1+:
+Run the Python initializer above from this checkout. Git and Python 3 are required. Use `--dry-run` to preview. The default creates a local repository, shared rules, a short project index and ignore rules. `--question` seeds a new index. The agent proposes the first test. The CLI performs no analysis.
+
+**Migration from v1.** Pass `--profile minimal` explicitly for the previous ten-file layout. Use `--profile full` for remote and literature protocols. Re-running adds missing files and retains existing content. `--force` backs up and replaces selected files. Verify existing ignore rules before adding PDFs or data.
+
+Use a brief plan for exploration. For formal claims, specify controls and criteria before evaluating outcomes. Keep run status separate from conclusions. Choose independent checks by consequence, regardless of project size. Remote work follows [local Git review](assets/md-project-kickoff-template/docs/codex/git_remote_workflow.md) and [Slurm smoke tests](assets/md-project-kickoff-template/docs/codex/remote_sbatch_task_protocol.md).
+
+### Local installer / 本地安装预览
+
+Node.js 18+ is needed only for the Node CLI and installers. Preview the local installer without changing your active skills. Remove `--dry-run` only to install this checkout. Supported targets are `codex`, `claude`, `cursor` and `agents`. Use `--only` or `--all` to select targets.
+
+```bash
+node bin/install.js --only codex --dry-run
+```
+
+Codex uses `$md-project-kickoff`. Claude Code and Cursor can use `/md-project-kickoff` or the direct CLI. Host-specific project entry points are optional.
+
+### 安装与更新 / Install or update
+
+以下命令跟随 GitHub 默认分支。需要固定版本时，下载 [v2.0.0](https://github.com/Ychris12138/md-project-kickoff/releases/tag/v2.0.0) 的源码并按上面的本地方式安装。These commands track the default branch. To pin v2.0.0, use the local installer from the release archive.
 
 ```powershell
 irm https://raw.githubusercontent.com/Ychris12138/md-project-kickoff/main/install.ps1 | iex
 ```
 
-macOS, Linux, WSL, or Git Bash:
-
 ```bash
 curl -fsSL https://raw.githubusercontent.com/Ychris12138/md-project-kickoff/main/install.sh | bash
 ```
 
-The installer requires Node.js 18+ and detects the standard skill directories that exist on the machine:
-
-| Agent | Default directory |
-|---|---|
-| Codex | `~/.codex/skills/md-project-kickoff/` |
-| Claude Code | `~/.claude/skills/md-project-kickoff/` |
-| Cursor | `~/.cursor/skills/md-project-kickoff/` |
-| Agent Skills standard | `~/.agents/skills/md-project-kickoff/` |
-
-After installation, invoke `$md-project-kickoff` in Codex, or `/md-project-kickoff` in Claude Code and Cursor.
-
-### Installer options
-
-The default installs only for detected Agents. To explicitly create every supported target:
-
-```bash
-curl -fsSL https://raw.githubusercontent.com/Ychris12138/md-project-kickoff/main/install.sh | bash -s -- --all
-```
-
-Other options:
-
-```bash
-node bin/install.js --only codex,claude,cursor --dry-run
-node bin/install.js --uninstall --only cursor
-```
-
-The installer is safe to rerun for updates and only manages the `md-project-kickoff` skill directories.
-
-### Initialize a project
-
-Minimal initialization:
-
-```bash
-python <skill_dir>/scripts/init_project_kickoff.py --target <project_root>
-```
-
-Generate project-level Claude Code and Cursor entry points:
-
-```bash
-python <skill_dir>/scripts/init_project_kickoff.py --target <project_root> --agent all
-```
-
-Create a non-Git local PDF literature library:
-
-```bash
-python <skill_dir>/scripts/init_project_kickoff.py --target <project_root> --with-literature-library
-```
-
-Add literature and remote-run scaffolding:
-
-```bash
-python <skill_dir>/scripts/init_project_kickoff.py --target <project_root> --profile full
-```
-
-### Alternative installation
-
-Run the initializer directly from GitHub:
+只初始化项目，无需安装 Skill / Initialize a project without installing the skill
 
 ```bash
 npx -y github:Ychris12138/md-project-kickoff --target <project_root>
 ```
 
-For development or offline use, clone the repository into the relevant Agent skill directory. The default `.gitignore` is domain-neutral; optional domain profiles live under `assets/md-project-kickoff-template/gitignore-profiles/`.
+### Tests
 
-### Core workflow boundaries
-
-- The local checkout is the only development, testing, editing, commit, and push path.
-- The SSH server receives reviewed code, runs jobs, and stores large results.
-- Run a smoke test before large Slurm submissions and verify useful `.out` and `.err` logs.
-- `.out` records the task, system/run, parameters, output directory, start/end times, and exit status.
-- `.err` carries unbuffered, promptly flushed `tqdm`-style frame progress.
-- Trial outputs go under `outputs/test/`; reviewed deliverables go under `outputs/final/`.
+Run `python3 -B -m unittest discover -s tests -v` with PyYAML available. Installer tests use temporary homes.

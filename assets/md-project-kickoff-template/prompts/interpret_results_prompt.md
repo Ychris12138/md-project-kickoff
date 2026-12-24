@@ -1,22 +1,7 @@
-﻿# Interpret Results Prompt
+# 只读解读
 
 ```text
-Mode: interpret results。
-
-请先读 PROJECT_INDEX.md、AGENTS.md、docs/definitions.md、docs/method_registry.md。
-然后先读本次结果目录中的 outputs_manifest.json。
-
-不要改代码。
-
-请解释：
-1. 这个分析回答了什么科学问题；
-2. 哪些表/图是主证据；
-3. 哪些结论比较稳健；
-4. 哪些结论仍然不确定；
-5. 是否存在数据、定义、窗口、单位或统计上的风险；
-6. 下一步最值得做的 1-3 个分析。
-
-Result path:
-<path>
+请只读检查 [结果路径]。从实际表图和原始依据出发，有输出清单时用它定位文件。
+说清哪些步骤跑完了，哪些对照通过了，现有证据能支持多强的结论。
+指出相反证据、还无法区分的解释和最值得补的一项检查。缺证时保留已经成立的局部结果。
 ```
-

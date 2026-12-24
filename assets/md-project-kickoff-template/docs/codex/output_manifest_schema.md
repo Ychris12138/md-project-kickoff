@@ -1,40 +1,25 @@
-# Output Manifest
+# Output manifest
 
-Every formal analysis should write one small `outputs_manifest.json` beside its outputs. The JSON template at `docs/codex/outputs_manifest.template.json` is the canonical core structure; this document only explains field intent and optional extensions.
+For a formal result, copy `outputs_manifest.template.json` to `outputs_manifest.json` beside the outputs. Keep schema version 1. Skip the manifest for a quick look unless the project requires it.
 
-## Required Core
+| Field | Meaning |
+|---|---|
+| `schema_version`, `analysis_id` | Format version and stable analysis ID |
+| `status` | Execution only. Use `planned`, `running`, `complete`, `partial` or `failed`. |
+| `generated_at`, `command` | ISO-8601 timestamp and reproducible entry point |
+| `outputs` | Relative `path` if possible, `role` (table, figure, report, log, data or other), `description` and `sync` flag. A flag alone grants no transfer permission. |
+| `checks` | Each entry has `name`, `status` and `details`. Give the reference, actual observation, verdict and action. Mark unchecked items pending. |
 
-Keep these fields for every analysis:
+A completed run can fail a scientific check. A row count can verify coverage. A claim about a physical quantity also needs a relevant control or comparison. For example, a program can finish with `status` set to `complete` while `checks` contains this entry.
 
-- `schema_version`: manifest format version.
-- `analysis_id`: stable short analysis identifier.
-- `status`: `planned`, `running`, `complete`, `partial`, or `failed`.
-- `generated_at`: ISO-8601 timestamp.
-- `command`: reproducible entry point or exact command.
-- `outputs`: produced files and why they matter.
-- `checks`: lightweight validation results.
+```json
+{
+  "name": "sample interval",
+  "status": "failed",
+  "details": "Batch B log line 12 gives 5 ps per frame. The analysis used 1 ps. Withhold rates and rebuild the time axis."
+}
+```
 
-Each output needs only:
+Keep conclusions, opposing evidence and the limits of the comparison in the linked report. For a key claim, state how it was independently checked or what remains unverified.
 
-- `path`: project-relative path when possible.
-- `role`: `table`, `figure`, `report`, `log`, `data`, or `other`.
-- `description`: one-line purpose.
-- `sync`: whether a lightweight copy should be downloaded or archived.
-
-## Optional Extensions
-
-Add fields only when they help reproduce or retrieve the result:
-
-- `git`: branch and commit.
-- `inputs`: important input paths, labels, and read-only status.
-- `method`: parameters, definitions, windows, thresholds, and units.
-- `remote`: SSH alias, runtime checkout, job id, sbatch script, log, and remote result paths.
-- `literature`: references that directly informed the method.
-- `warnings`: caveats or incomplete checks.
-- Per-output `size_bytes`, `remote_path`, `local_path`, and `cite_ready`.
-
-Do not add empty remote or literature blocks to a local analysis. The manifest is an index, not a second report.
-
-## Minimum Validation
-
-Record at least one meaningful check, such as file existence, row count, missing-run count, unit sanity, plot generation, or server job completion.
+Add `git`, `inputs`, `method`, `remote`, `literature` or `warnings` only when useful. Link a version, checksum or job log when needed to distinguish inputs. Per-output `size_bytes`, `remote_path`, `local_path` and `cite_ready` remain optional.

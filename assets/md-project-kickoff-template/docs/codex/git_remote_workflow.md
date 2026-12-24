@@ -54,11 +54,10 @@ Why not push directly into the runtime checkout?
 
 ## 3. First-Time Local Setup
 
-From the local project root:
+Only initialize a fresh project without Git. Preserve the active branch in existing projects.
 
 ```bash
-git init
-git branch -M main
+git init --initial-branch=main
 ```
 
 Create or verify `.gitignore` before the first commit. It should usually exclude:
@@ -77,14 +76,14 @@ results/
 
 Add large data formats only after confirming the project domain. Optional examples are available in the skill's `gitignore-profiles/` directory.
 
-Then commit the project scaffold:
+After the user approves the scope, stage only reviewed files. For example:
 
 ```bash
-git add PROJECT_INDEX.md AGENTS.md README.md docs configs scripts src tests notebooks
+git add .gitignore PROJECT_INDEX.md AGENTS.md
 git commit -m "Initialize project scaffold"
 ```
 
-Adjust the `git add` paths to match the actual project.
+Adjust the paths to match the actual project. Confirm the remote setup and transfer scope before changing any remote or pushing.
 
 ## 4. First-Time Remote Setup
 
@@ -169,16 +168,11 @@ Use the manifest to decide which files to fetch:
 - `sync: true`: lightweight tables, figures, manifests, logs, summaries.
 - `sync: false`: large intermediate outputs or files that can be regenerated.
 
-Preferred local destination:
+Keep trial checks and reviewed deliverables separate. Use project-specific destinations when defined.
 
 ```text
-review/<analysis_id>/
-```
-
-or:
-
-```text
-results_synced/<analysis_id>/
+outputs/test/<analysis_id>/
+outputs/final/<analysis_id>/
 ```
 
 ## 8. Safety Rules

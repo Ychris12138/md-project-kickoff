@@ -1,7 +1,7 @@
 {
   "name": "md-project-kickoff",
-  "version": "1.0.2",
-  "description": "Agent-neutral Git-first project kickoff scaffold for research and code-analysis projects.",
+  "version": "2.0.0",
+  "description": "Lightweight Git-first research kickoff with optional analysis, verification and remote workflows.",
   "bin": {
     "md-project-kickoff": "bin/md-project-kickoff.js"
   },

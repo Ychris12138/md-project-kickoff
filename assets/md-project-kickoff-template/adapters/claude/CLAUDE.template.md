@@ -1,11 +1,5 @@
-# Project Agent Instructions
+# Project instructions
 
-@PROJECT_INDEX.md
 @AGENTS.md
 
-`AGENTS.md` is the canonical shared project workflow. Follow it for local Git,
-analysis contracts, literature notes, output locations, SSH boundaries, Slurm
-logs, smoke tests, result retrieval, and cleanup approval.
-
-Before remote execution, read the relevant workflow under `docs/codex/` and
-wait for explicit user approval after presenting the review package.
+Follow the shared rules before opening any project history. For ordinary work, read `PROJECT_INDEX.md` on demand.

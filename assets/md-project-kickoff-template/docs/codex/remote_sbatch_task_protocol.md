@@ -16,7 +16,7 @@ Work locally first.
 
 Required steps:
 
-1. Read `PROJECT_INDEX.md`, `AGENTS.md`, `docs/definitions.md`, `docs/method_registry.md`, and the relevant analysis contract.
+1. Check the rules, current index, relevant definitions, method and analysis plan. Record endpoints and synchronization policy as described in `git_remote_workflow.md`. Keep remote tests and temporary files under the designated test-agent directory, outside shared `/tmp`.
 2. Confirm local Git branch and working tree state.
 3. Implement code changes in the local repository.
 4. Add or update the corresponding `sbatch` script.
@@ -78,10 +78,11 @@ cd <remote_runtime_checkout>
 git fetch
 git status --short --branch
 git pull --ff-only
-git rev-parse --short HEAD
+git rev-parse HEAD
+git status --short --branch
 ```
 
-4. Run a smoke test using the same worker and representative input.
+4. Compare the full commit ID, branch mapping and tracked changes with the reviewed local version. Resolve discrepancies before running. Run a smoke test using the same worker and representative input within the authorized allocation.
 
 5. Submit the large job only after the smoke test passes:
 
@@ -129,8 +130,8 @@ tail -n 80 <log file>
 ```
 
 3. Inspect outputs.
-4. Prefer `outputs_manifest.json` for selecting files.
-5. Download only key lightweight results to the local project `outputs/final/<analysis_id>/` folder.
+4. Prefer `outputs_manifest.json` for selecting files. Check numerical and scientific evidence separately from execution status before using the outputs for a claim.
+5. Retrieve only agreed lightweight results. Put reviewed deliverables in `outputs/final/<analysis_id>/` and checks in `outputs/test/<analysis_id>/`.
 6. Analyze results.
 7. Report:
 

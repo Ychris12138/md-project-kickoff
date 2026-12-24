@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Initialize a md-project-kickoff scaffold in a target project."""
+"""Start a local research project or add missing files to an existing one."""
 
 from __future__ import annotations
 
@@ -13,11 +13,15 @@ from pathlib import Path
 SKILL_ROOT = Path(__file__).resolve().parents[1]
 TEMPLATE_ROOT = SKILL_ROOT / "assets" / "md-project-kickoff-template"
 
-MINIMAL_COPY_FILES = {
-    "PROJECT_README.template.md": "README.md",
+LITE_COPY_FILES = {
     "PROJECT_INDEX.template.md": "PROJECT_INDEX.md",
     "AGENTS.template.md": "AGENTS.md",
     ".gitignore.template": ".gitignore",
+}
+
+# Explicit --profile minimal keeps the v1 file layout for existing callers.
+MINIMAL_COPY_FILES = {
+    "PROJECT_README.template.md": "README.md",
     "docs/definitions.template.md": "docs/definitions.md",
     "docs/method_registry.template.md": "docs/method_registry.md",
     "docs/codex/analysis_contract_template.md": "docs/codex/analysis_contract_template.md",
@@ -55,7 +59,7 @@ FULL_CREATE_DIRS = [
 ]
 
 FULL_PLACEHOLDERS = {
-    "docs/literature/literature_review.md": "# Literature Review\n\nStatus: placeholder. Add seed references before method design.\n",
+    "docs/literature/literature_review.md": "# Literature Review\n\nRecord sources that affect a method or decision.\n",
     "docs/literature/method_implications.md": "# Method Implications\n\n| Method idea | Literature basis | Inputs needed | Outputs | Risks | Project action |\n|---|---|---|---|---|---|\n",
 }
 
@@ -84,52 +88,26 @@ LITERATURE_LIBRARY_PLACEHOLDERS = {
 }
 
 
-def backup_file(dst: Path, target: Path, backup_root: Path, dry_run: bool) -> None:
-    backup = backup_root / dst.relative_to(target)
-    if not dry_run:
-        backup.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(dst, backup)
-
-
-def copy_file(
-    src_rel: str,
-    dst_rel: str,
-    target: Path,
-    force: bool,
-    dry_run: bool,
-    backup_root: Path,
-) -> str:
-    src = TEMPLATE_ROOT / src_rel
-    dst = target / dst_rel
-    if not src.exists():
-        raise FileNotFoundError(f"Missing template: {src}")
-    if dst.exists() and not force:
-        return f"skip existing {dst_rel}"
-    if dst.exists():
-        backup_file(dst, target, backup_root, dry_run)
-    if not dry_run:
-        dst.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(src, dst)
-    return f"copy {src_rel} -> {dst_rel}"
-
-
-def write_placeholder(
-    dst_rel: str,
-    content: str,
-    target: Path,
-    force: bool,
-    dry_run: bool,
-    backup_root: Path,
-) -> str:
-    dst = target / dst_rel
-    if dst.exists() and not force:
-        return f"skip existing {dst_rel}"
-    if dst.exists():
-        backup_file(dst, target, backup_root, dry_run)
-    if not dry_run:
-        dst.parent.mkdir(parents=True, exist_ok=True)
-        dst.write_text(content, encoding="utf-8-sig")
-    return f"write {dst_rel}"
+def check_destinations(target: Path, dirs: list[str], files: list[str], force: bool) -> None:
+    """Reject conflicting paths before creating any part of the scaffold."""
+    if target.exists() and not target.is_dir():
+        raise ValueError(f"Expected a project directory at {target}")
+    for rel in dirs + files:
+        path = target
+        for part in Path(rel).parts:
+            path = path / part
+            is_file_target = path == target / rel and rel in files
+            if is_file_target and not force and path.is_symlink():
+                break  # Preserve existing host entry links, including dangling ones.
+            if path.is_symlink():
+                raise ValueError(f"Refusing to write through a symbolic link: {path}")
+            if not path.exists():
+                break
+            if is_file_target:
+                if not path.is_file() or (force and path.stat().st_nlink > 1):
+                    raise ValueError(f"Refusing to replace a directory, hard link or special file: {path}")
+            elif not path.is_dir():
+                raise ValueError(f"Expected a directory at {path}")
 
 
 def main() -> int:
@@ -137,9 +115,16 @@ def main() -> int:
     parser.add_argument("--target", required=True, help="Project root to initialize.")
     parser.add_argument(
         "--profile",
-        choices=("minimal", "full"),
-        default="minimal",
-        help="Choose the scaffold size. Minimal is the default.",
+        choices=("lite", "minimal", "full"),
+        default="lite",
+        help=(
+            "lite (default): rules, index and .gitignore. minimal: v1 analysis layout. "
+            "full: add literature and remote workflows."
+        ),
+    )
+    parser.add_argument(
+        "--question",
+        help="Seed the research question when creating PROJECT_INDEX.md. Existing files are skipped unless forced.",
     )
     parser.add_argument(
         "--force",
@@ -150,7 +135,7 @@ def main() -> int:
     parser.add_argument(
         "--with-literature-library",
         action="store_true",
-        help="Create a non-Git literature_library/ folder for PDFs and a small literature knowledge-base starter.",
+        help="Add local PDFs/notes folders and a literature index. Check existing Git ignore rules before use.",
     )
     parser.add_argument(
         "--agent",
@@ -165,9 +150,12 @@ def main() -> int:
     backup_root = target / ".project-kickoff-backup" / backup_stamp
     actions: list[str] = []
 
-    copy_files = dict(MINIMAL_COPY_FILES)
-    create_dirs = list(MINIMAL_CREATE_DIRS)
-    placeholders = {}
+    copy_files = dict(LITE_COPY_FILES)
+    create_dirs: list[str] = []
+    placeholders: dict[str, str] = {}
+    if args.profile in ("minimal", "full"):
+        copy_files.update(MINIMAL_COPY_FILES)
+        create_dirs.extend(MINIMAL_CREATE_DIRS)
     if args.profile == "full":
         copy_files.update(FULL_COPY_FILES)
         create_dirs.extend(FULL_CREATE_DIRS)
@@ -176,12 +164,34 @@ def main() -> int:
         create_dirs.extend(LITERATURE_LIBRARY_DIRS)
         placeholders.update(LITERATURE_LIBRARY_PLACEHOLDERS)
 
-    selected_agents = {args.agent}
-    if args.agent == "all":
-        selected_agents = {"claude", "cursor"}
+    selected_agents = ("claude", "cursor") if args.agent == "all" else (args.agent,)
     for agent in selected_agents:
         create_dirs.extend(AGENT_CREATE_DIRS.get(agent, []))
         copy_files.update(AGENT_COPY_FILES.get(agent, {}))
+
+    # Load the selected small templates before changing the project.
+    files = {dst: (TEMPLATE_ROOT / src).read_bytes() for src, dst in copy_files.items()}
+    files.update({dst: content.encode("utf-8") for dst, content in placeholders.items()})
+    if args.question is not None:
+        question = " ".join(args.question.splitlines()).strip()
+        if not question:
+            parser.error("--question requires a non-empty research question")
+        files["PROJECT_INDEX.md"] = files["PROJECT_INDEX.md"].replace(
+            b"<question>", question.encode("utf-8"), 1
+        )
+    create_dirs = list(dict.fromkeys(create_dirs))
+    try:
+        check_destinations(
+            target,
+            create_dirs + ([".project-kickoff-backup"] if args.force else []),
+            list(files),
+            args.force,
+        )
+    except ValueError as exc:
+        parser.error(str(exc))
+
+    if args.with_literature_library and (target / ".gitignore").exists() and not args.force:
+        actions.append("check existing .gitignore covers literature_library/ before adding documents")
 
     if not args.dry_run:
         target.mkdir(parents=True, exist_ok=True)
@@ -202,29 +212,21 @@ def main() -> int:
             path.mkdir(parents=True, exist_ok=True)
         actions.append(f"mkdir {rel}")
 
-    for src_rel, dst_rel in copy_files.items():
-        actions.append(
-            copy_file(
-                src_rel,
-                dst_rel,
-                target,
-                args.force,
-                args.dry_run,
-                backup_root,
-            )
-        )
-
-    for dst_rel, content in placeholders.items():
-        actions.append(
-            write_placeholder(
-                dst_rel,
-                content,
-                target,
-                args.force,
-                args.dry_run,
-                backup_root,
-            )
-        )
+    for rel, content in files.items():
+        dst = target / rel
+        if dst.is_symlink() or dst.exists():
+            if not args.force:
+                actions.append(f"skip existing {rel}")
+                continue
+            backup = backup_root / rel
+            actions.append(f"backup {rel} -> {backup.relative_to(target)}")
+            if not args.dry_run:
+                backup.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(dst, backup)
+        actions.append(f"write {rel}")
+        if not args.dry_run:
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            dst.write_bytes(content)
 
     for action in actions:
         print(action)

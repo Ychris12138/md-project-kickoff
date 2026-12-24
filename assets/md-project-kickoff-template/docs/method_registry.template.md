@@ -26,8 +26,12 @@ This file answers: which method/script is currently authoritative?
 - Current entry point:
 - Key definitions:
 - Validation:
-- Known risks:
+- Recurring error, if any — trigger and scope → evidence and cause → correction or regression test → when to recheck:
 - Next action:
+
+Keep a failure local to its method. Verify the current batch before reusing a past fix.
+Record a valid negative result with its tested range in the results, separately from implementation errors.
+Only split out a shared note when multiple methods reuse it. Link it from the relevant methods and state the trigger in `AGENTS.md`.
 
 ## 4. Migration Notes
 

@@ -1,19 +1,7 @@
-﻿# Design-Only Prompt
+# 设计一次分析
 
 ```text
-Mode: design only。
-
-请先读 PROJECT_INDEX.md、AGENTS.md、docs/definitions.md 和 docs/method_registry.md。
-不要写代码。
-
-我想做的分析是：
-<自然语言描述>
-
-请帮我：
-1. 草拟最小 analysis contract；
-2. 标出哪些定义已经清楚；
-3. 标出哪些定义还不清楚；
-4. 只问我最关键的高风险问题；
-5. 给出最小可执行分析路线；
-6. 说明需要产出哪些表、图和 outputs_manifest.json 字段。
+只讨论 [问题]，不改文件、不跑计算。按项目规则查相关材料。
+说明哪些条件要可比，哪种解释最有竞争力，先做什么对照能区分它们。
+如果要用来支持正式结论，补上判据依据、误差范围、反证和停止条件。
 ```

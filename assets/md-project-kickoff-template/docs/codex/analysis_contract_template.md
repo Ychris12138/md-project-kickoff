@@ -1,157 +1,28 @@
-﻿# Analysis Contract
+# Analysis contract
 
-Use this before `implement + verify` work.
+Use this for a result someone will rely on. Copy the relevant lines into a working note or update an existing plan. The agent drafts it. Omit irrelevant fields. A quick exploration needs only a question, a check and a next decision.
 
-The user does not need to fill every field manually. The Agent should draft this from the request, then ask only the missing high-risk questions.
+## Before inspecting the result
 
-## 1. Task Header
+- **Scope** — analysis ID, workstream, exploratory or confirmatory, allowed edits, read-only inputs and cost limit.
+- **Question** — quantity, groups or systems, conditions that must match. State the strongest alternative and one observation that would weaken the proposed explanation.
+- **Inputs** — paths, batch/run range, provenance or version, fields and units. Specify exclusions, missing runs and outliers. Link to logs or a checksum where the version is ambiguous.
+- **Method** — definition, physical assumptions and limits. Fix applicable filters, coordinate/PBC conventions, time windows, thresholds, statistics and uncertainty. Cite the source of consequential choices.
+- **First test** — the cheapest comparison that distinguishes the explanations. Predict what each would show. Give a control, known solution or reference, tolerance and its basis.
+- **Decision** — what permits the next step, requires recomputation, or leaves the question open? Note changes needing the researcher's decision.
+- **Reproduction** — code revision, parameters, command, trial and final paths, expected artifacts. For remote work link the review package prepared under `docs/codex/remote_sbatch_task_protocol.md`.
 
-```yaml
-mode: <design only | implement + verify | interpret results>
-project_root: <project path>
-module: <module/workstream>
-analysis_id: <short stable id>
-date: <YYYY-MM-DD>
-local_branch: <branch>
-commit_scope: <files/folders the Agent may edit>
-do_not_touch: <raw data, unrelated modules, old outputs>
-```
+Hold confirmatory criteria fixed. If a change after seeing results could alter the claim, retain the original, explain the impact and agree on the new test. Label retrospective exploration and identify fresh evidence needed for confirmation.
 
-## 2. Scientific Question
+## Checks for the intended claim
 
-```text
-I want to know whether/how <quantity> changes with <condition/system/window>.
-```
+Choose checks that could reveal a material error. For each, record the reference, observation, verdict and action in the existing report or manifest.
 
-## 3. Literature Basis
+| Check | What to verify |
+|---|---|
+| Execution | Correct inputs, environment, coverage, logs and output integrity. |
+| Numerical | Units, intermediate values, control and error bounds. Test the checker on a known failure if its verdict is decisive. |
+| Scientific | Applicable assumptions, boundaries, comparability, sensitivity and conflicting evidence. Check literature conditions before borrowing a criterion. |
+| Independent, when justified | Recompute the decisive step from allowed inputs or challenge an alternative mechanism without seeing the original derivation. Identify common dependencies. |
 
-Fill this section if the method, metric, threshold, or interpretation depends on papers.
-
-```yaml
-reference_manifest: docs/literature/reference_manifest.csv
-literature_review: docs/literature/literature_review.md
-method_implications: docs/literature/method_implications.md
-key_references:
-  - <paper id / DOI / title>
-literature_status: <not needed | seed needed | reading | summarized>
-```
-
-## 4. Inputs
-
-```yaml
-systems:
-  - label: <system label>
-    input_root: <path>
-    run_range: <run range>
-    required_files:
-      - <relative file path>
-missing_run_policy: <skip and record | fail fast | ask user>
-large_file_policy: <reference only | copy allowed?>
-```
-
-## 5. Git / Remote Runtime
-
-Fill this section if server execution is needed.
-
-```yaml
-local_repo_is_source_of_truth: true
-remote_ssh_alias: <alias>
-remote_bare_repo: <path or not needed for this task>
-remote_runtime_checkout: <path>
-remote_test_agent_dir: <path>
-remote_data_root: <path>
-remote_results_root: <path>
-local_test_output_dir: outputs/test/<analysis_id>
-local_final_output_dir: outputs/final/<analysis_id>
-sync_policy: <what is pushed, pulled, and copied back>
-remote_run_command: <command or unclear>
-remote_log_path: <path or unclear>
-sbatch_script: <path or not needed>
-sbatch_submit_command: <command or unclear>
-expected_runtime: <estimate or unclear>
-```
-
-## 6. Definitions To Lock
-
-| Definition | Value | Source/status |
-|---|---|---|
-| metric | `<definition>` | confirmed/unclear |
-| window | `<definition>` | confirmed/unclear |
-| threshold | `<value>` | confirmed/unclear |
-| coordinate/PBC convention | `<definition>` | confirmed/unclear |
-| statistics | `<method>` | confirmed/unclear |
-| units | `<units>` | confirmed/unclear |
-
-## 7. Expected Outputs
-
-| Output | Purpose | Required? |
-|---|---|---|
-| `<csv/json>` | `<purpose>` | yes/no |
-| `<figure>` | `<purpose>` | yes/no |
-| `outputs_manifest.json` | output inventory | yes |
-
-Suggested output root:
-
-```text
-results/<system>/<analysis_id>/
-```
-
-If running remotely, also specify:
-
-```text
-<remote_results_root>/<analysis_id>/
-```
-
-Selected results should eventually be downloaded to:
-
-```text
-<local_project_root>/outputs/final/<analysis_id>/
-```
-
-## 8. Verification
-
-```yaml
-local_checks:
-  - <command>
-smoke_test:
-  required_before_large_submission: true
-  command: <small representative command>
-  out_log_check: <task/system/run/parameters/start/end/status>
-  err_log_check: <unbuffered live frame progress/warnings/diagnostics>
-review_before_commit:
-  required: true
-  review_focus:
-    - input paths
-    - raw trajectory/topology paths
-    - output paths
-    - sbatch command
-    - mathematical/statistical method
-server_checks:
-  - <command>
-success_signal:
-  - <expected file/count/plot/log>
-```
-
-## 9. Questions For User
-
-Only unresolved high-risk questions:
-
-- `<question>`
-
-## 10. Final Thread Deliverable
-
-The Agent should return:
-
-- changed files
-- local Git status and commit recommendation
-- remote commands used or recommended
-- review package for input/output paths and method summary before commit/push
-- sbatch job id and estimated finish time, after submission
-- result files downloaded to outputs, after user reports completion
-- checks run
-- pass/fail status
-- assumptions
-- unresolved decisions
-- next action
-- whether `PROJECT_INDEX.md`, `docs/definitions.md`, or `docs/method_registry.md` should be updated
-- whether `docs/literature/` should be updated
+Report the run state separately from the supported claim, contrary evidence, scope, unresolved checks and next action. If a check fails, limit the affected claim and identify the earliest step to revisit.

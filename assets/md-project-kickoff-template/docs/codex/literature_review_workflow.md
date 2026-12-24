@@ -14,7 +14,7 @@ The review is not only a background essay. It should directly support later anal
 
 Use this workflow when:
 
-- starting a new scientific project
+- grounding a specific decision in a new scientific project
 - choosing a new metric/order parameter/analysis method
 - migrating a method from another project
 - comparing alternative definitions or thresholds
@@ -32,7 +32,7 @@ The user may provide:
 - notes from prior chats
 - a small seed list of key papers
 
-If no papers are provided, ask for 3-8 seed references or ask permission to search for them.
+For one decision, cite the relevant source, location and applicable conditions in the working note. Use the full review below only when a synthesis is needed. If a source is missing, search within scope or ask for the specific reference needed.
 
 Do not fabricate citations. If a paper cannot be accessed, record it as `not_read` in the manifest.
 
