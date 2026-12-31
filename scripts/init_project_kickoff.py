@@ -110,6 +110,29 @@ def check_destinations(target: Path, dirs: list[str], files: list[str], force: b
                 raise ValueError(f"Expected a directory at {path}")
 
 
+def has_existing_git(target: Path) -> bool:
+    """Distinguish an absent Git marker from an unusable existing one."""
+    marker = target / ".git"
+    if not marker.is_symlink() and not marker.exists():
+        return False
+    # In particular, git init may follow a dangling .git symlink and initialize
+    # metadata outside the requested project. Never initialize over a marker.
+    if not marker.is_file() and not marker.is_dir():
+        raise ValueError(f"Refusing to initialize over an unusable existing .git: {marker}")
+    try:
+        result = subprocess.run(
+            ["git", "--no-optional-locks", "-C", str(target),
+             "rev-parse", "--show-toplevel"],
+            capture_output=True,
+            text=True,
+        )
+    except OSError as exc:
+        raise ValueError(f"Cannot validate existing .git at {marker}: {exc}") from exc
+    if result.returncode != 0 or Path(result.stdout.rstrip("\n")).resolve() != target:
+        raise ValueError(f"Cannot use existing .git as this project's Git worktree: {marker}")
+    return True
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--target", required=True, help="Project root to initialize.")
@@ -187,6 +210,7 @@ def main() -> int:
             list(files),
             args.force,
         )
+        existing_git = has_existing_git(target)
     except ValueError as exc:
         parser.error(str(exc))
 
@@ -196,7 +220,7 @@ def main() -> int:
     if not args.dry_run:
         target.mkdir(parents=True, exist_ok=True)
 
-    if not (target / ".git").exists():
+    if not existing_git:
         actions.append("git init --initial-branch=main")
         if not args.dry_run:
             subprocess.run(

@@ -236,6 +236,102 @@ class InitializerTests(unittest.TestCase):
             self.assertEqual(external.read_bytes(), b"private")
             self.assertFalse((target / ".project-kickoff-backup").exists())
 
+    def test_invalid_git_metadata_leaves_project_unchanged(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            for kind in ("invalid-gitfile", "empty-gitdir"):
+                with self.subTest(kind=kind):
+                    target = Path(temp) / kind
+                    target.mkdir()
+                    marker = target / ".git"
+                    if kind == "invalid-gitfile":
+                        marker.write_bytes(b"invalid git directory\n")
+                    else:
+                        marker.mkdir()
+                    sentinel = target / "PROJECT_INDEX.md"
+                    sentinel.write_bytes(b"original research notes")
+                    for extra in (("--dry-run",), ("--force",), ()):
+                        result = subprocess.run(
+                            [sys.executable, str(SCRIPT), "--target", str(target),
+                             "--profile", "full", *extra],
+                            capture_output=True, text=True,
+                        )
+                        self.assertNotEqual(result.returncode, 0)
+                        self.assertIn("existing .git", result.stderr)
+                        self.assertEqual(set(target.iterdir()), {marker, sentinel})
+                        self.assertEqual(sentinel.read_bytes(), b"original research notes")
+
+    def test_dangling_git_link_never_initializes_outside_project(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            for mode in ("normal", "preview"):
+                with self.subTest(mode=mode):
+                    target = Path(temp) / mode
+                    target.mkdir()
+                    external = Path(temp) / (mode + "-outside")
+                    marker = target / ".git"
+                    try:
+                        marker.symlink_to(external, target_is_directory=True)
+                    except OSError as exc:
+                        self.skipTest(str(exc))
+                    extra = ("--dry-run",) if mode == "preview" else ()
+                    result = subprocess.run(
+                        [sys.executable, str(SCRIPT), "--target", str(target), *extra],
+                        capture_output=True, text=True,
+                    )
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertIn("existing .git", result.stderr)
+                    self.assertTrue(marker.is_symlink())
+                    self.assertFalse(external.exists())
+                    self.assertEqual(list(target.iterdir()), [marker])
+
+    def test_invalid_nested_gitdir_does_not_accept_parent_repository(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            parent = Path(temp) / "parent"
+            subprocess.run(
+                ["git", "init", "--initial-branch=main", str(parent)],
+                check=True, capture_output=True,
+            )
+            target = parent / "nested"
+            target.mkdir()
+            marker = target / ".git"
+            marker.mkdir()
+            result = subprocess.run(
+                [sys.executable, str(SCRIPT), "--target", str(target)],
+                capture_output=True, text=True,
+            )
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("existing .git", result.stderr)
+            self.assertEqual(list(target.iterdir()), [marker])
+
+    def test_existing_linked_worktree_gitfile_is_preserved(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            parent = Path(temp) / "source"
+            target = Path(temp) / "research worktree"
+            subprocess.run(
+                ["git", "init", "--initial-branch=main", str(parent)],
+                check=True, capture_output=True,
+            )
+            subprocess.run(
+                ["git", "-C", str(parent), "-c", "user.name=Test",
+                 "-c", "user.email=test@example.invalid", "commit",
+                 "--allow-empty", "-m", "test"], check=True, capture_output=True,
+            )
+            subprocess.run(
+                ["git", "-C", str(parent), "worktree", "add", "-b", "research",
+                 str(target)], check=True, capture_output=True,
+            )
+            marker = target / ".git"
+            original = marker.read_bytes()
+            run_initializer(target, "--dry-run")
+            self.assertEqual(list(target.iterdir()), [marker])
+            run_initializer(target)
+            self.assertEqual(marker.read_bytes(), original)
+            top = subprocess.run(
+                ["git", "-C", str(target), "rev-parse", "--show-toplevel"],
+                check=True, capture_output=True, text=True,
+            )
+            self.assertEqual(Path(top.stdout.strip()).resolve(), target.resolve())
+            self.assertTrue((target / "PROJECT_INDEX.md").is_file())
+
     def test_invalid_question_leaves_no_project(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
             target = Path(temp) / "project"
